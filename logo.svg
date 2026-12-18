@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 450 188">
+<defs>
+  <path id="an" d="M33 133 53 56Q56 46 63 54L106 122M44 106 91 99M134 122l-4-52 2 26C136 57 183 53 183 94l1 24"/>
+  <path id="pet" d="M228 121 232 39C316 29 302 103 231 90M356 100l-47-1C312 57 365 66 356 100M309 100C306 127 335 137 353 121M410 59l-10 62q-2 19 20 12M383 89l40 6"/>
+  <g id="word" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <use xlink:href="#an"/><use xlink:href="#pet"/>
+  </g>
+  <linearGradient id="gold" x2="0" y2="1"><stop stop-color="#fff483"/><stop offset="1" stop-color="#ffba29"/></linearGradient>
+  <linearGradient id="milk" x2="0" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#fff3c3"/></linearGradient>
+</defs>
+<use xlink:href="#word" stroke="#6b391e" stroke-width="49" y="8"/>
+<use xlink:href="#word" stroke="#754022" stroke-width="48"/>
+<use xlink:href="#word" stroke="#f3a63d" stroke-width="32" y="2"/>
+<g fill="none" stroke-width="30" stroke-linecap="round" stroke-linejoin="round">
+ <use xlink:href="#an" stroke="url(#milk)" y="-3"/><use xlink:href="#pet" stroke="url(#gold)" y="-3"/>
+</g>
+<path fill="#794323" d="M50 92q-2 1-1-4l6-20q2-5 4 0l10 17q3 4-2 4Z M317 91q4-14 17-11 8 2 9 10Z"/>
+<path stroke="#794323" stroke-width="4" stroke-linecap="round" d="M350 105l-29-1"/><g stroke="#744123" stroke-width="7" stroke-linejoin="round">
+ <path fill="#90ce45" d="M147 48Q110 52 107 16Q143 13 147 48Z"/>
+ <path fill="#b8ed59" d="M147 48Q145 5 191 6Q187 53 147 48Z"/>
+</g>
+<path stroke="#ffffbc" stroke-width="6" stroke-linecap="round" fill="none" d="M157 29q4-8 15-11m62 16 16-1m65 55q6-11 17-11m74-21-2 9"/>
+<path fill="#fff9a4" stroke="#ffaf2f" stroke-width="3" stroke-linejoin="round" d="m327 6 7 17 16 7-16 7-7 17-7-17-16-7 16-7Z"/>
+</svg>

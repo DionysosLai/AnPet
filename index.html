@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#a2d9ed" />
+    <title>AnPet · 萌宠小院</title>
+    <link rel="stylesheet" href="style.css" />
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <main id="game">
+      <canvas id="world" aria-label="萌宠小院"></canvas>
+      <div id="effects" aria-hidden="true"></div>
+      <div id="hud"></div>
+      <div id="modal"></div>
+      <div id="toast" role="status"></div>
+      <div id="loading">小院准备中…</div>
+    </main>
+    <div id="rotate">请把手机横过来，看看整个小院</div>
+    <script src="vendor/three.min.js"></script>
+    <script src="rules.js"></script>
+    <script src="yard.js"></script>
+    <script src="pets.js"></script>
+    <script src="art.js"></script>
+    <script src="motion.js"></script>
+    <script src="scene.js"></script>
+    <script src="local.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>

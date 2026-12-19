@@ -1,5 +1,5 @@
 import { Camera, Color, Material, MeshRenderer, Node, Vec3, geometry, screen, utils, primitives } from 'cc';
-import { createYard } from './Yard';
+import type { createYard } from './Yard';
 import { createPet, createEgg } from './Pets';
 import { Motion } from './Motion';
 import type { Point } from './Motion';
@@ -38,7 +38,6 @@ type Egg = ReturnType<typeof createEgg>;
 const rad = Math.PI / 180;
 
 export class World {
-  private yard: ReturnType<typeof createYard>;
   private previews: Bird[] = [];
   private eggs: Egg[] = [];
   private bird: Bird;
@@ -61,8 +60,8 @@ export class World {
   constructor(
     private root: Node,
     private camera: Camera,
+    private yard: Awaited<ReturnType<typeof createYard>>,
   ) {
-    this.yard = createYard(root);
     this.shadowMat.initialize({ effectName: 'builtin-unlit', technique: 1 });
     this.shadowMat.setProperty('mainColor', new Color(57, 57, 19, 77));
     for (let j = 0; j < 4; j++) {

@@ -91,7 +91,7 @@ const duration = (n: number) => {
   const m = Math.ceil(n * 60);
   return (m >= 60 ? Math.floor(m / 60) + ' 小时 ' : '') + (m % 60 ? (m % 60) + ' 分钟' : '');
 };
-function child(parent: Node, name: string, x: number, y: number, w: number, h: number) {
+export function child(parent: Node, name: string, x: number, y: number, w: number, h: number) {
   const n = new Node(name);
   n.layer = Layers.Enum.UI_2D;
   n.setPosition(x, -y, 0);
@@ -99,7 +99,7 @@ function child(parent: Node, name: string, x: number, y: number, w: number, h: n
   parent.addChild(n);
   return n;
 }
-function box(
+export function box(
   parent: Node,
   x: number,
   y: number,
@@ -122,7 +122,7 @@ function box(
   }
   return n;
 }
-function label(
+export function label(
   parent: Node,
   text: string,
   x: number,
@@ -190,7 +190,7 @@ function input(
   }
   return e;
 }
-function click(n: Node, callback: () => void) {
+export function click(n: Node, callback: () => void) {
   n.on(Node.EventType.TOUCH_START, () => n.setScale(0.96, 0.96, 1));
   n.on(Node.EventType.TOUCH_CANCEL, () => n.setScale(1, 1, 1));
   n.on(Node.EventType.TOUCH_END, () => {

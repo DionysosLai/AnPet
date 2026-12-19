@@ -72,16 +72,19 @@ test('跨夜备餐在清醒时消耗，保存后再次重开不会重复结算',
   assert.deepEqual(again, saved);
 });
 
-test('损坏、字段缺失或无法读取时不加载存档，写入失败会返回 false', async () => {
+test('区分空存档和读取失败，损坏的存档可以原样重试', async () => {
   const storage = memory();
   const normal = await restart(storage);
   const state = { ...Rules.initial(0), phase: 'pet' };
   const access = normal.makeAccess('1234');
-  for (const value of ['{', JSON.stringify({ state }), JSON.stringify({ state: { ...state, last: null }, access })]) {
+  assert.equal(normal.load(), null);
+  for (const value of ['', '{', JSON.stringify({ state }), JSON.stringify({ state: { ...state, last: null }, access })]) {
     storage.getItem = () => value;
-    assert.equal(normal.load(), null);
+    assert.throws(() => normal.load());
   }
   storage.getItem = storage.setItem = () => { throw new Error('存储不可用'); };
-  assert.equal(normal.load(), null);
+  assert.throws(() => normal.load(), /存储不可用/);
+  storage.getItem = () => JSON.stringify({ state, access });
+  assert.deepEqual(normal.load(), { state, access });
   assert.equal(normal.save(state, access), false);
 });

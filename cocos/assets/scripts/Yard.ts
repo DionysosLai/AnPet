@@ -69,7 +69,7 @@ function material(texture?: Texture2D) {
   return m;
 }
 
-export function createYard(parent: Node) {
+export async function createYard(parent: Node, progress: (fraction: number) => Promise<void>) {
   const root = new Node('小院');
   root.layer = parent.layer;
   parent.addChild(root);
@@ -323,9 +323,9 @@ export function createYard(parent: Node) {
     );
     return grass;
   }
-  const lawn = ground();
+  let lawn: Material;
   root.once(Node.EventType.NODE_DESTROYED, () => {
-    for (const mat of [lit, warm, glow, lawn]) mat.destroy();
+    for (const mat of [lit, warm, glow, lawn]) mat?.destroy();
   });
   function stone(x: number, z: number, r: number, tall = false) {
     const color = pick(
@@ -546,13 +546,15 @@ export function createYard(parent: Node) {
       if (x > 1.3 || x < -2.7) shrub(x, range(-5.12, -4.56), range(0.24, 0.62));
     }
   }
-  border();
-  for (const sign of [-1, 1]) {
-    for (let j = 0; j < 8; j++) {
-      const x = sign * (10 + 0.86 * j),
-        z = -5.7 + 0.25 * j;
-      ball(hills, j % 2 ? 0x71ad46 : 0x8cbe47, x, 0.04, z, 1.29, 0.83 + 0.24 * sin(j * 2.9), 1.34);
-      ball(hills, 0x75aa4d, sign * 11, 0.08, j - 5.4, 1.64, 0.98, 1.86);
+  function landscape() {
+    border();
+    for (const sign of [-1, 1]) {
+      for (let j = 0; j < 8; j++) {
+        const x = sign * (10 + 0.86 * j),
+          z = -5.7 + 0.25 * j;
+        ball(hills, j % 2 ? 0x71ad46 : 0x8cbe47, x, 0.04, z, 1.29, 0.83 + 0.24 * sin(j * 2.9), 1.34);
+        ball(hills, 0x75aa4d, sign * 11, 0.08, j - 5.4, 1.64, 0.98, 1.86);
+      }
     }
   }
 
@@ -719,7 +721,6 @@ export function createYard(parent: Node) {
     details.finish('草窝与毯子');
     glass.finish('暖灯');
   }
-  cottage();
 
   function foodBowl() {
     const profile = [
@@ -771,7 +772,6 @@ export function createYard(parent: Node) {
       );
     }
   }
-  foodBowl();
 
   function bath() {
     const plankColors = [0xe7a35b, 0xd79045, 0xd2974e, 0xd99346, 0xeaaa65];
@@ -869,7 +869,6 @@ export function createYard(parent: Node) {
       );
     }
   }
-  bath();
 
   const ripples = [batch(), batch()];
   function pond() {
@@ -984,7 +983,6 @@ export function createYard(parent: Node) {
         }
     }
   }
-  pond();
   function garden() {
     for (const [x, z, r] of [
       [-4.88, 0.102, 0.416],
@@ -1045,7 +1043,12 @@ export function createYard(parent: Node) {
     ])
       bouquet(x, z, h);
   }
-  garden();
+  // 保留原有随机序列。每组完成后交还一帧，最后一组是合并网格及创建动态节点。
+  const parts = [() => { lawn = ground(); }, landscape, cottage, foodBowl, bath, pond, garden];
+  for (let i = 0; i < parts.length; i++) {
+    parts[i]();
+    await progress((i + 1) / (parts.length + 1));
+  }
   hills.finish('远山');
   solids.finish('池岸、食盆与浴盆');
   details.finish('花草与装饰');

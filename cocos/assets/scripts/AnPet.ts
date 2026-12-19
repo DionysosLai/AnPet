@@ -5,7 +5,8 @@ import {
   Node,
   view,
   profiler,
-  resources,
+  director,
+  Director,
   Texture2D,
   game,
   Game,
@@ -14,11 +15,14 @@ import {
   Vec2,
 } from 'cc';
 import { DEBUG } from 'cc/env';
+import { StartScreen, loadTexture } from './StartScreen';
+import { requiredTasks, runStartup } from './Startup';
+import { createYard } from './Yard';
 import { World } from './World';
 import type { Mode } from './World';
 import { Rules } from './Rules';
-import type { Action, Info } from './Rules';
-import { Hud, controls } from './Hud';
+import type { Action, Info, State } from './Rules';
+import { Hud, controls, child } from './Hud';
 import type { Popup, Pointer } from './Hud';
 import { load, save, makeAccess } from './LocalSave';
 import type { Access } from './LocalSave';
@@ -39,7 +43,7 @@ type Gesture = {
 export class AnPet extends Component {
   private world: World;
   private hud: Hud;
-  private s = Rules.initial(Date.now());
+  private s: State;
   private info: Info;
   private access: Access | null = null;
   private mode: Mode = '';
@@ -49,30 +53,85 @@ export class AnPet extends Component {
   private elapsed = 0;
   private gesture: Gesture | null = null;
 
+  private cover: StartScreen;
+  private starting = false;
+
   start() {
     profiler.hideStats();
-    const existing = load();
-    if (existing) {
-      this.s = existing.state;
-      this.access = existing.access;
-    }
-    this.sync();
+    this.cover = new StartScreen(this.node, this.begin);
+  }
+
+  private begin = async () => {
+    if (this.starting || !this.cover) return;
+    this.starting = true;
     const root = new Node('小院');
+    const ui = child(this.node, '游戏界面', 0, 0, 0, 0);
+    ui.setSiblingIndex(0);
+    root.active = false;
     this.node.scene.addChild(root);
-    this.world = new World(root, this.node.scene.getChildByName('Main Camera').getComponent(Camera));
-    resources.load('hud/texture', Texture2D, (err, texture) => {
+    let error = '没能读取进度，原进度已保留';
+    try {
+      const existing = load();
+      this.s = existing?.state ?? Rules.initial(Date.now());
+      this.access = existing?.access ?? null;
+      this.info = undefined;
+      let texture: Texture2D;
+      let yard: Awaited<ReturnType<typeof createYard>>;
+      await runStartup(
+        [
+          () => {
+            this.sync();
+            error = '小院没准备好，再试一次吧';
+          },
+          ...requiredTasks(this.s, {}),
+          async () => {
+            texture = await loadTexture('hud');
+          },
+          async progress => {
+            yard = await createYard(root, progress);
+          },
+          () => {
+            this.sync();
+            this.world = new World(
+              root,
+              this.node.scene.getChildByName('Main Camera').getComponent(Camera),
+              yard,
+            );
+            this.world.update(0, this.s, this.info, this.mode);
+            this.hud = new Hud(ui, texture, this.command, this.pointer);
+            this.render();
+            root.active = true;
+          },
+        ],
+        async percent => {
+          if (!this.isValid) throw new Error('已退出启动场景');
+          this.cover.progress(percent);
+          // 在启动图遮挡下绘制就绪的第一帧，再撤掉拦截触摸的启动层。
+          await new Promise<void>(resolve => director.once(Director.EVENT_AFTER_DRAW, () => resolve()));
+          if (!this.isValid) throw new Error('已退出启动场景');
+        },
+      );
+    } catch (err) {
       if (!this.isValid) return;
-      if (err) {
-        console.error('无法加载界面图集', err);
-        return;
-      }
-      this.hud = new Hud(this.node, texture, this.command, this.pointer);
-      this.render();
-    });
+      root.active = ui.active = false;
+      root.destroy();
+      ui.destroy();
+      this.world = undefined;
+      this.hud = undefined;
+      this.starting = false;
+      console.error('进入小院失败', err);
+      this.cover.failure(error, this.begin);
+      return;
+    }
+    this.starting = false;
+    this.cover.close();
+    this.cover = null;
+    // 就绪前不注册保存和前后台回调，失败重试只从原始存档重新结算。
     game.on(Game.EVENT_HIDE, this.pause, this);
     game.on(Game.EVENT_SHOW, this.resume, this);
     this.schedule(this.persist, controls.saveInterval);
-  }
+  };
+
   onDestroy() {
     game.off(Game.EVENT_HIDE, this.pause, this);
     game.off(Game.EVENT_SHOW, this.resume, this);
@@ -314,6 +373,10 @@ export class AnPet extends Component {
     if (this.s.phase === 'pet') this.hud.follow(this.world.locate('head'), this.scrub, this.rinse, this.elapsed);
   }
   update(dt: number) {
+    if (this.cover) {
+      this.cover.layout();
+      return;
+    }
     if (!this.world) return;
     dt = Math.min(dt, 0.15);
     this.elapsed += dt;

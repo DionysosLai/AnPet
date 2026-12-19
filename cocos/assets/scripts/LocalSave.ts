@@ -13,24 +13,21 @@ export function makeAccess(pin: string, salt = Math.random().toString(36).slice(
   return { salt, check: check >>> 0 };
 }
 export function load(): { state: State; access: Access } | null {
-  try {
-    const value = sys.localStorage.getItem(slot);
-    if (!value) return null;
-    const { state, access } = JSON.parse(value);
-    if (!state || !['setup', 'choose', 'name', 'egg', 'pet'].includes(state.phase)) return null;
-    if (!['chick', 'duck'].includes(state.species)) return null;
-    if (!['healthy', 'weak', 'sick', 'resting'].includes(state.health)) return null;
-    // 存档可能来自中断的写入。缺少计时字段时不能直接进行离线结算。
-    for (const [key, sample] of Object.entries(Rules.initial(0))) {
-      if (typeof state[key] !== typeof sample) return null;
-      if (typeof sample === 'number' && !Number.isFinite(state[key])) return null;
-    }
-    if (state.phase !== 'setup' && (typeof access?.salt !== 'string' || !Number.isInteger(access.check)))
-      return null;
-    return { state, access };
-  } catch {
-    return null;
+  // 只有明确不存在存档时才开始新游戏。读取和解析异常交给启动页处理，禁止自动覆盖。
+  const value = sys.localStorage.getItem(slot);
+  if (value == null) return null;
+  const { state, access } = JSON.parse(value);
+  const invalid = new Error('本机进度不完整');
+  if (!state || !['setup', 'choose', 'name', 'egg', 'pet'].includes(state.phase)) throw invalid;
+  if (!['chick', 'duck'].includes(state.species)) throw invalid;
+  if (!['healthy', 'weak', 'sick', 'resting'].includes(state.health)) throw invalid;
+  for (const [key, sample] of Object.entries(Rules.initial(0))) {
+    if (typeof sample !== typeof state[key]) throw invalid;
+    if (typeof sample === 'number' && !Number.isFinite(state[key])) throw invalid;
   }
+  if (state.phase !== 'setup' && (typeof access?.salt !== 'string' || !Number.isInteger(access.check)))
+    throw invalid;
+  return { state, access };
 }
 export function save(state: State, access: Access | null) {
   try {

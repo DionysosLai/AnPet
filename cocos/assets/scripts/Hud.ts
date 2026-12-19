@@ -211,8 +211,8 @@ export class Hud {
   private page: Node;
   private overlay: Node;
   private frames = new Map<string, SpriteFrame>();
-  private w = 1280;
-  private h = 720;
+  private w: number;
+  private h: number;
   private k = 1;
   private layout: HudLayout;
   private pixels: Size;
@@ -241,8 +241,11 @@ export class Hud {
     private send: (key: string, value?: string | number) => void,
     private pointer: Pointer,
   ) {
-    this.root = child(canvas, '交互界面', 0, 0, 1280, 720);
-    this.surface = child(this.root, '小院触摸区', 0, 0, 1280, 720);
+    const { width, height } = view.getVisibleSize();
+    this.w = width;
+    this.h = height;
+    this.root = child(canvas, '交互界面', 0, 0, width, height);
+    this.surface = child(this.root, '小院触摸区', 0, 0, width, height);
     bindTouch(this.surface, pointer);
     for (const [idx, name] of [...art, 'logo'].entries()) {
       const f = new SpriteFrame();
@@ -277,6 +280,7 @@ export class Hud {
     this.layoutKey = viewport + '/' + Object.values(this.layout).join('/');
     this.root.setPosition(-width / 2, height / 2);
     this.root.setScale(this.k, this.k, 1);
+    this.root.getComponent(UITransform).setContentSize(this.w, this.h);
     this.surface.setPosition(this.w / 2, -this.h / 2);
     this.surface.getComponent(UITransform).setContentSize(this.w, this.h);
   }

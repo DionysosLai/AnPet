@@ -2,6 +2,8 @@
 
 日常试玩使用 [dist/wechet](../dist/wechet/)，沿用微信开发者工具里已建好的 AnPet 项目。已打开时点「编译」刷新。首次从代码仓库拉取后，先构建开发版，再通过「小游戏 → 导入」选择该目录。横屏启动 [Main.scene](assets/Main.scene)，新存档的第一屏是「家长准备」。
 
+UI 设计稿采用 **1334 × 750** 横屏基准，按 [Creator 项目设置](settings/v2/packages/project.json) 固定设计高度。宽度随屏幕比例变化，例如 4:3 平板的可见范围为 1000 × 750。布局和触控使用引擎换算的可见尺寸和缩放比例。高清素材可按两倍尺寸制作，导出时按实际显示需求裁切和缩放。
+
 | 版本 | 在仓库根目录运行 | 导入目录 | 本地存档 |
 | --- | --- | --- | --- |
 | 开发版 | `node cocos/tools/build-wechat.cjs dev` | `dist/wechet` | `anpet.wx.debug.v1` |

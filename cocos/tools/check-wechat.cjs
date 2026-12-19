@@ -34,9 +34,14 @@ function check() {
   }
   assert.equal(settings.engine?.platform, 'wechatgame', '构建平台不匹配');
   assert.equal(settings.launch?.launchScene, 'db://assets/Main.scene', '启动场景应为 Main.scene');
+  const design = require('../settings/v2/packages/project.json').general.designResolution;
+  const screen = settings.screen?.designResolution;
+  assert.equal(screen?.width, design.width, '构建设计宽度与项目设置不一致');
+  assert.equal(screen?.height, design.height, '构建设计高度与项目设置不一致');
+  assert.equal(screen?.policy, 3, '横屏应使用 Cocos 3.8 的 FIXED_HEIGHT 策略');
   assert(!settings.assets?.remoteBundles?.length, '本地试玩包不能依赖远程资源包');
   assert(statSync(path.join(dir, 'game.js'), { throwIfNoEntry: false })?.isFile(), '缺少入口文件 game.js');
-  console.log(`微信小游戏入口、横屏、AppID、Main.scene 和本地资源配置检查通过，DEBUG=${settings.engine.debug}。`);
+  console.log(`微信小游戏入口、横屏、AppID、Main.scene 和本地资源配置检查通过，${screen.width} × ${screen.height} 固定高度，DEBUG=${settings.engine.debug}。`);
 
   const packages = game.subpackages ?? game.subPackages ?? [];
   assert(Array.isArray(packages), 'game.json 的 subpackages 应为数组');

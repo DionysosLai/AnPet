@@ -4,7 +4,6 @@ import {
   Component,
   Node,
   view,
-  ResolutionPolicy,
   profiler,
   resources,
   Texture2D,
@@ -52,7 +51,6 @@ export class AnPet extends Component {
 
   start() {
     profiler.hideStats();
-    view.setDesignResolutionSize(1280, 720, ResolutionPolicy.FIXED_HEIGHT);
     const existing = load();
     if (existing) {
       this.s = existing.state;
@@ -210,7 +208,7 @@ export class AnPet extends Component {
     return Math.hypot(p.x - q.x, p.y - q.y) < q.r * factor;
   }
   private get swipe() {
-    return (controls.swipe * screen.windowSize.height) / 720;
+    return controls.swipe * view.getScaleY();
   }
   private down(event: EventTouch, p: Vec2) {
     if (this.gesture || this.popup || this.world.hatching) return;

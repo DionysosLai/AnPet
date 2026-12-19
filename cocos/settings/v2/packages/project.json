@@ -1,8 +1,8 @@
 {
   "general": {
     "designResolution": {
-      "width": 1280,
-      "height": 720,
+      "width": 1334,
+      "height": 750,
       "fitWidth": false,
       "fitHeight": true
     }

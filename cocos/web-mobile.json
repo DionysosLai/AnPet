@@ -1,0 +1,17 @@
+{
+  "platform": "web-mobile",
+  "debug": true,
+  "startScene": "005517ac-2cc5-428d-890c-98f62bc4c12e",
+  "scenes": [
+    {
+      "url": "db://assets/Main.scene",
+      "uuid": "005517ac-2cc5-428d-890c-98f62bc4c12e"
+    }
+  ],
+  "packages": {
+    "web-mobile": {
+      "orientation": "landscape"
+    }
+  },
+  "mainBundleCompressionType": "merge_dep"
+}

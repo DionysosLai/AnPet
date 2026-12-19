@@ -1,8 +1,30 @@
 # AnPet · 萌宠小院
 
-这是 [一期设计](docs/phase-1-design.md) 的手机横屏 HTML 试玩版。用一个本机存档养一只小鸡或小鸭，从蛋开始陪它长大。商店、药品和装饰留到后续版本。
+这是 [一期设计](docs/phase-1-design.md) 的手机横屏养成游戏。用一个本机存档养一只小鸡或小鸭，从蛋开始陪它长大。商店、药品和装饰留到后续版本。
 
-## 打开小院
+## 运行 Cocos 工程
+
+1. 在 Cocos Dashboard 中导入 [cocos](cocos/) 目录，使用 Cocos Creator 3.8.8 打开。
+2. 双击 [assets/Main.scene](cocos/assets/Main.scene)，点击运行。场景里已有相机、灯光和挂载 AnPet 的 Canvas。模型和界面在运行时创建，编辑状态下看不到完整小院。
+3. 在手机横屏尺寸下按下面的流程试玩。Cocos 和 HTML 各自保存在本机，两个版本不会互相覆写。家长 Key 只在本机模拟校验，不要使用真实密码。
+
+### 本机构建
+
+日常调试直接用 Creator 的运行按钮即可。如需单独查看 Cocos 的 Web Mobile 横屏构建，在仓库根目录运行以下命令。构建输出和编辑器缓存已忽略，保留全部资源的 `.meta` 文件。
+
+```sh
+CREATOR=/Applications/Cocos/Creator/3.8.8/CocosCreator.app/Contents/MacOS/CocosCreator
+"$CREATOR" --project "$PWD/cocos" --build "configPath=$PWD/cocos/web-mobile.json"
+python3 -m http.server 8091 --bind 127.0.0.1 --directory cocos/build/web-mobile
+```
+
+用浏览器打开 [本机预览](http://127.0.0.1:8091/)。不同预览地址的存档相互独立。当前没有接入线上账号、支付或云存档。
+
+游戏使用 [Rules.ts](cocos/assets/scripts/Rules.ts) 和 [Motion.ts](cocos/assets/scripts/Motion.ts) 管理规则与运动。[AnPet.ts](cocos/assets/scripts/AnPet.ts) 处理事件与生命周期，[Hud.ts](cocos/assets/scripts/Hud.ts) 负责界面，[World.ts](cocos/assets/scripts/World.ts)、[Yard.ts](cocos/assets/scripts/Yard.ts) 和 [Pets.ts](cocos/assets/scripts/Pets.ts) 生成 3D 表现。[LocalSave.ts](cocos/assets/scripts/LocalSave.ts) 封装本地存档。
+
+首次用 Creator 导入工程后，可用引擎自带的 TypeScript 检查工程。在仓库根目录用 Node.js 24 执行 `node --test tests/*.test.js tests/*.test.cjs`，可对比两个版本的配置、离线结算和运动结果。
+
+## 打开原版 HTML 小院
 
 - **电脑直接玩**　用支持 WebGL 2 的浏览器打开 [index.html](index.html)。保留同目录的脚本、样式、图片和 vendor 文件夹。鼠标可模拟单指操作。
 - **手机横屏玩**　电脑和手机连接同一个可信的 Wi-Fi，在项目目录执行 `node preview.cjs`，用手机浏览器打开终端中对应 Wi-Fi 的网址。预览仅提供打包后的游戏页面。按 Control+C 停止服务。改动源文件后重启命令并刷新。
@@ -20,7 +42,7 @@
 6. 调试「生病」会同时模拟缺粮和脏污。喂饱后点「洗澡」，等宠物跳进浴盆，在身上来回滑动搓泡泡，点「冲水」。喂饱洗净后开始免费休养，保持照顾即可康复。单纯游泳不能洗净。
 7. 调试工具可以切换成长阶段、快进时间或恢复现实钟面。「恢复时钟」会移除时间偏移，已发生的成长、消费和状态变化保留。刷新页面检查名字和花纹。要换另一种宠物，点「重新开始」并确认清除本机进度。
 
-## 调参和验证
+## HTML 版调参和验证
 
 | 文件 | 用途 |
 | --- | --- |

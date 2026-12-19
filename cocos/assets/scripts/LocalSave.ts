@@ -1,9 +1,11 @@
 import { sys } from 'cc';
+import { DEBUG, WECHAT } from 'cc/env';
 import { Rules } from './Rules';
 import type { State } from './Rules';
 
 // 一台设备一个试玩存档。只模拟家长操作，不能用作生产环境身份或支付校验。
-const slot = 'anpet.cocos.v1';
+// 微信开发包可能带着快进时间或模拟病情，不能覆盖正常进度。保留网页预览原有的存档名。
+const slot = WECHAT ? (DEBUG ? 'anpet.wx.debug.v1' : 'anpet.wx.v1') : 'anpet.cocos.v1';
 export type Access = { salt: string; check: number };
 export function makeAccess(pin: string, salt = Math.random().toString(36).slice(2)): Access {
   let check = 2166136261;

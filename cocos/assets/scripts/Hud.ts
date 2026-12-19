@@ -2,6 +2,8 @@ import {
   Color,
   EditBox,
   EventTouch,
+  game,
+  Game,
   Graphics,
   Label,
   Layers,
@@ -18,10 +20,25 @@ import {
   view,
   tween,
 } from 'cc';
+import { DEBUG } from 'cc/env';
+import { cardPosition, coinAmount, hitsGrain, hudLayout } from './HudLayout';
+import type { HudLayout, MenuRect } from './HudLayout';
 import type { State, Info } from './Rules';
 import { Rules } from './Rules';
 import type { Mode } from './World';
 import { framing } from './World';
+
+declare const wx: { getMenuButtonBoundingClientRect(): { left: number; bottom: number } };
+function wechatMenu({ width, height }: Size): MenuRect | null | undefined {
+  if (sys.platform !== sys.Platform.WECHAT_GAME) return undefined;
+  try {
+    const { left, bottom } = wx.getMenuButtonBoundingClientRect();
+    const dpr = screen.devicePixelRatio;
+    return { left, bottom, windowWidth: width / dpr, windowHeight: height / dpr };
+  } catch {
+    return null;
+  }
+}
 
 export type Popup = '' | 'parent' | 'buy' | 'reset' | 'debug';
 export type Pointer = (phase: 'down' | 'move' | 'up' | 'cancel', event: EventTouch) => void;
@@ -137,6 +154,7 @@ function input(
   w: number,
   h: number,
   initial: string,
+  maxLength: number,
   pass = false,
 ) {
   const n = child(parent, name, x, y, w, h);
@@ -145,7 +163,16 @@ function input(
   const e = n.addComponent(EditBox);
   e.inputMode = name === '金额' ? EditBox.InputMode.NUMERIC : EditBox.InputMode.SINGLE_LINE;
   e.inputFlag = pass ? EditBox.InputFlag.PASSWORD : EditBox.InputFlag.DEFAULT;
-  e.maxLength = pass ? controls.pinMax : name === '金额' ? String(c.maxGrant).length : c.maxName * 2;
+  e.maxLength = maxLength;
+  if (sys.platform === sys.Platform.WECHAT_GAME) {
+    // 微信适配器切换焦点时会延迟打开键盘，期间关闭弹窗会销毁输入框。
+    // 在触摸开始时先结束旧输入，让新框在松手时直接获得焦点。
+    n.on(Node.EventType.TOUCH_START, () => {
+      for (const other of parent.getComponentsInChildren(EditBox)) {
+        if (other !== e && other.isFocused()) other.blur();
+      }
+    });
+  }
   n.active = true;
   e.placeholder = placeholder;
   e.string = initial;
@@ -187,7 +214,10 @@ export class Hud {
   private w = 1280;
   private h = 720;
   private k = 1;
-  private inset = 0;
+  private layout: HudLayout;
+  private pixels: Size;
+  private viewport = '';
+  private layoutKey = '';
   private stacked = false;
   private get panelX() {
     return this.w * (this.stacked ? 0.5 : 0.735);
@@ -221,7 +251,34 @@ export class Hud {
       f.reset({ texture, rect, originalSize: new Size(rect.width, rect.height) });
       this.frames.set(name, f);
     }
-    canvas.once(Node.EventType.NODE_DESTROYED, () => this.frames.forEach((frame) => frame.destroy()));
+    screen.on('window-resize', this.invalidateLayout, this);
+    game.on(Game.EVENT_SHOW, this.invalidateLayout, this);
+    canvas.once(Node.EventType.NODE_DESTROYED, () => {
+      screen.off('window-resize', this.invalidateLayout, this);
+      game.off(Game.EVENT_SHOW, this.invalidateLayout, this);
+      this.frames.forEach((frame) => frame.destroy());
+    });
+  }
+  private invalidateLayout() {
+    this.viewport = '';
+  }
+  private updateLayout() {
+    const { width, height } = view.getVisibleSize();
+    const viewport = width + '/' + height;
+    if (this.viewport === viewport) return;
+    this.viewport = viewport;
+    const frame = framing(width / height);
+    this.stacked = frame.stacked;
+    this.k = Math.min(1, width / frame.width);
+    this.w = width / this.k;
+    this.h = height / this.k;
+    this.pixels = screen.windowSize;
+    this.layout = hudLayout(this.w, this.h, this.k, sys.getSafeAreaRect(false), wechatMenu(this.pixels), DEBUG);
+    this.layoutKey = viewport + '/' + Object.values(this.layout).join('/');
+    this.root.setPosition(-width / 2, height / 2);
+    this.root.setScale(this.k, this.k, 1);
+    this.surface.setPosition(this.w / 2, -this.h / 2);
+    this.surface.getComponent(UITransform).setContentSize(this.w, this.h);
   }
   private image(parent: Node, key: string, x: number, y: number, w: number, h = w) {
     const n = child(parent, key, x, y, w, h);
@@ -253,7 +310,8 @@ export class Hud {
     return n;
   }
   private card(parent: Node, x: number, y: number, w: number, h: number, title: string, close = '') {
-    const n = child(parent, title, x, y, w, h);
+    const pos = cardPosition(this.layout, x, y, w, h);
+    const n = child(parent, title, pos.x, y, w, h);
     box(n, 0, 10, w, h, '#cf914f', 47, ink, 3);
     box(n, 0, 0, w, h, cream, 47, '#965022', 4);
     box(n, 0, 0, w - 22, h - 22, '#fff9e8', 38, '#f0ce99');
@@ -261,7 +319,7 @@ export class Hud {
       e.propagationStopped = true;
     });
     label(n, title, 0, -h / 2 + 68, 38, w - 88);
-    if (close) this.button(n, close, '', w / 2 - 20, -h / 2 + 20, 62, 62, 'close');
+    if (close) this.button(n, close, '', pos.closeX, pos.closeY, 62, 62, 'close');
     else this.image(n, 'leaf', 0, -h / 2 + 5, 69);
     return n;
   }
@@ -270,9 +328,10 @@ export class Hud {
   }
   private adjust(n: Node, y: number, initial: number, max: number, change?: () => void) {
     box(n, 0, y, 402, 69, '#fffefa', 22, '#dfb474', 3);
-    this.amount = input(n, '金额', '枚数', 0, y, 220, 60, String(initial));
+    // 给超长输入保留一位，让提交时能提示错误，避免直接截断成另一笔有效金额。
+    this.amount = input(n, '金额', '枚数', 0, y, 220, 60, String(initial), String(max).length + 1);
     const step = (delta: number) => {
-      this.amount.string = String(Math.min(max, Math.max(1, Number(this.amount.string || 0) + delta)));
+      this.amount.string = String(Math.min(max, Math.max(1, this.coins + delta)));
       change?.();
     };
     this.button(n, 'less', '', -165, y - 2, 56, 51, 'minus', '#ffe098', () => step(-1));
@@ -305,6 +364,7 @@ export class Hud {
       340,
       60,
       '',
+      controls.pinMax + 1,
       true,
     );
     const eye = this.image(n, 'closed', 163, -42, 39);
@@ -324,24 +384,24 @@ export class Hud {
     return this.key?.string || '';
   }
   get coins() {
-    return Number(this.amount?.string);
+    return this.amount ? coinAmount(this.amount.string, this.amount.maxLength - 1) : 0;
   }
   get name() {
-    return this.nickname?.string || this.draft;
+    return this.nickname?.string ?? this.draft;
   }
   private top(s: State, i: Info) {
     const n = this.page;
-    const w = this.w - this.inset;
-    this.button(n, 'parent', s.coins + '  +', w - 193, 61, 156, 64, 'coin');
-    this.button(n, 'debug', '', w - 69, 61, 66, 64, 'tools');
+    const { walletX, walletY, debugX, left, topY } = this.layout;
+    this.button(n, 'parent', s.coins + '  +', walletX, walletY, 156, 64, 'coin');
+    if (DEBUG) this.button(n, 'debug', '', debugX, walletY, 66, 64, 'tools');
     const pet = s.phase === 'pet';
-    if (pet) this.button(n, 'details', s.name, 139 + this.inset, 61, 216, 64, 'paw');
+    if (pet) this.button(n, 'details', s.name, 139 + left, topY, 216, 64, 'paw');
     if (pet || s.phase === 'egg') {
-      const x = (pet ? 263 : 32) + this.inset;
+      const x = (pet ? 263 : 32) + left;
       const cw = i.debug ? 211 : 157;
-      box(n, x + cw / 2, 61, cw, 63, cream, 31, edge, 3);
-      this.image(n, i.night ? 'moon' : 'sun', x + 34, 61, 37);
-      label(n, clock(i) + (i.debug ? ' 模拟' : ''), x + cw / 2 + 23, 61, 24, cw - 59);
+      box(n, x + cw / 2, topY, cw, 63, cream, 31, edge, 3);
+      this.image(n, i.night ? 'moon' : 'sun', x + 34, topY, 37);
+      label(n, clock(i) + (i.debug ? ' 模拟' : ''), x + cw / 2 + 23, topY, 24, cw - 59);
     }
   }
   private opening(s: State, i: Info) {
@@ -367,11 +427,11 @@ export class Hud {
       this.button(n, 'chick', '选鸡蛋', w * 0.29, y, 256, 75, '', gold);
       this.button(n, 'duck', '选鸭蛋', w * 0.71, y, 256, 75, '', '#92e0ac');
     } else {
-      this.button(n, 'back', '', 68 + this.inset, 61, 66, 64, 'back');
+      this.button(n, 'back', '', 68 + this.layout.left, this.layout.topY, 66, 64, 'back');
       const form = this.card(n, this.panelX, this.panelY(356), 510, 356, '给我起个名字吧');
       this.note(form, '你选了' + (s.species === 'duck' ? '鸭蛋' : '鸡蛋') + '，确认后就住进小窝啦', -54);
       box(form, 0, 12, 410, 69, '#fffefa', 22, '#dfb474', 3);
-      this.nickname = input(form, '名字', '最多 ' + c.maxName + ' 个字', 0, 12, 392, 64, this.draft);
+      this.nickname = input(form, '名字', '最多 ' + c.maxName + ' 个字', 0, 12, 392, 64, this.draft, c.maxName * 2);
       this.button(form, 'name', '确认并入住', 0, 103, 410, 74, '', gold);
     }
   }
@@ -402,11 +462,12 @@ export class Hud {
     const n = this.card(this.page, this.w / 2, this.h / 2, 500, 444, '购买保温', 'close');
     this.note(n, '每枚宠物币保温 ' + c.hoursPerCoin + ' 小时 · 余额 ' + s.coins + ' 枚', -99);
     const hint = this.note(n, '', 28);
-    const change = () =>
-      (hint.string =
-        this.coins > s.coins
-          ? '余额不足，可以请家长发币'
-          : '增加 ' + duration(Math.max(0, Math.min(this.coins * c.hoursPerCoin, i.total - i.warmed - i.credit))));
+    const change = () => {
+      const amount = this.coins;
+      if (!amount || amount > i.cost) hint.string = '请输入 1 到 ' + i.cost + ' 之间的整数';
+      else if (amount > s.coins) hint.string = '余额不足，可以请家长发币';
+      else hint.string = '增加 ' + duration(Math.min(amount * c.hoursPerCoin, i.total - i.warmed - i.credit));
+    };
     this.adjust(n, -37, Math.max(1, Math.min(i.cost, s.coins)), i.cost, change);
     change();
     this.button(n, 'full', '补足全程 · ' + i.cost + ' 枚', 0, 78, 314, 52, '', cream, () => {
@@ -446,7 +507,7 @@ export class Hud {
     this.button(n, 'exit', '回到小院', 0, 194, 416, 72, '', gold);
   }
   private tile(key: string, art: string, text: string, idx: number) {
-    const n = child(this.page, key, this.w - this.inset - 91 - idx * 126, this.h - 95, 108, 108);
+    const n = child(this.page, key, this.layout.tileX - idx * 126, this.layout.tileY, 108, 108);
     box(n, 0, 5, 108, 108, '#c58343', 32, edge, 3);
     box(n, 0, 0, 108, 108, cream, 32, edge, 3);
     this.image(n, art, 0, -16, 55);
@@ -455,7 +516,7 @@ export class Hud {
   }
   isGrain(x: number, y: number) {
     const p = this.convert(x, y);
-    return Math.abs(p.x - this.w + this.inset + 91) < 60 && Math.abs(p.y - this.h + 95) < 60;
+    return hitsGrain(this.layout, p.x, p.y);
   }
   private pet(s: State, i: Info, mode: Mode, inBath: boolean, bath: number, rinse: boolean) {
     const w = this.w,
@@ -465,7 +526,7 @@ export class Hud {
       return;
     }
     if (mode === 'feed' || mode === 'bath') {
-      this.button(this.page, 'exit', '', 66 + this.inset, 62, 67, 67, 'back');
+      this.button(this.page, 'exit', '', 66 + this.layout.left, this.layout.topY, 67, 67, 'back');
       let text = '';
       if (mode === 'feed') {
         this.tile('grain', 'grain', '免费饲料', 0);
@@ -494,8 +555,8 @@ export class Hud {
     this.chip(
       this.page,
       i.night ? '睡着了，轻轻摸摸头吧' : '点我看需求 · 长按草地逗玩',
-      201 + this.inset,
-      h - 61,
+      201 + this.layout.left,
+      this.layout.bottom - 61,
       339,
     );
     this.tile('feed', 'feed', '备餐', i.night ? 2 : 1);
@@ -564,10 +625,10 @@ export class Hud {
     bath: number,
     rinse: boolean,
   ) {
-    const { width, height } = view.getVisibleSize();
+    this.updateLayout();
+    if (!DEBUG && (popup === 'debug' || popup === 'reset')) popup = '';
     const key = [
-      width,
-      height,
+      this.layoutKey,
       s.phase,
       s.name,
       s.coins,
@@ -596,16 +657,6 @@ export class Hud {
     this.last = key;
     if (this.nickname?.isValid) this.draft = this.nickname.string;
     if (s.phase !== 'name') this.draft = '';
-    const layout = framing(width / height);
-    this.stacked = layout.stacked;
-    this.k = Math.min(1, width / layout.width);
-    this.inset = Math.max(0, sys.getSafeAreaRect().x / this.k - 24);
-    this.w = width / this.k;
-    this.h = height / this.k;
-    this.root.setPosition(-width / 2, height / 2);
-    this.root.setScale(this.k, this.k, 1);
-    this.surface.setPosition(this.w / 2, -this.h / 2);
-    this.surface.getComponent(UITransform).setContentSize(this.w, this.h);
     if (this.page) {
       this.page.active = false;
       this.page.destroy();
@@ -622,10 +673,10 @@ export class Hud {
     if (popup) {
       const shade = box(this.page, this.w / 2, this.h / 2, this.w, this.h, '#28180f88', 0);
       click(shade, () => this.send('close'));
-      if (popup === 'debug') this.debug(s, i);
+      if (DEBUG && popup === 'debug') this.debug(s, i);
       if (popup === 'buy') this.purchase(s, i);
       if (popup === 'parent') this.parent(s, i, false);
-      if (popup === 'reset') {
+      if (DEBUG && popup === 'reset') {
         const n = this.card(this.page, this.w / 2, this.h / 2, 500, 320, '重新开始？');
         this.note(n, '将清除本机的宠物、余额和家长钥匙。', -14);
         this.button(n, 'close', '取消', -106, 75, 188, 65);
@@ -634,7 +685,7 @@ export class Hud {
     }
   }
   private convert(x: number, y: number) {
-    const size = screen.windowSize;
+    const size = this.pixels;
     return { x: (x * this.w) / size.width, y: (1 - y / size.height) * this.h };
   }
   notify(text: string) {
@@ -675,7 +726,7 @@ export class Hud {
   }
   follow(center: { x: number; y: number; r: number }, bath: number, rinse: number, t: number) {
     const p = this.convert(center.x, center.y),
-      r = (center.r * this.h) / screen.windowSize.height;
+      r = (center.r * this.h) / this.pixels.height;
     if (this.status) this.status.setPosition(p.x, -Math.max(66, p.y - r - 33));
     if (!this.wash) return;
     if (this.meter) {

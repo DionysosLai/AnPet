@@ -1,0 +1,21 @@
+{
+  "platform": "wechatgame",
+  "debug": false,
+  "sourceMaps": false,
+  "startScene": "005517ac-2cc5-428d-890c-98f62bc4c12e",
+  "scenes": [
+    {
+      "url": "db://assets/Main.scene",
+      "uuid": "005517ac-2cc5-428d-890c-98f62bc4c12e"
+    }
+  ],
+  "mainBundleCompressionType": "merge_dep",
+  "packages": {
+    "wechatgame": {
+      "appid": "wx6ac3f5090a6b99c5",
+      "orientation": "landscape",
+      "separateEngine": false,
+      "buildOpenDataContextTemplate": false
+    }
+  }
+}

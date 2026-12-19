@@ -39,7 +39,8 @@ const rad = Math.PI / 180;
 
 export class World {
   private yard: ReturnType<typeof createYard>;
-  private previews: { bird: Bird; egg: Egg }[] = [];
+  private previews: Bird[] = [];
+  private eggs: Egg[] = [];
   private bird: Bird;
   private birdId = '';
   private egg: Egg;
@@ -88,13 +89,25 @@ export class World {
       this.shadowMat.destroy();
       cream.destroy();
     });
-    for (const species of ['chick', 'duck']) {
-      const bird = createPet(species, 0, 0),
-        egg = createEgg(species);
-      root.addChild(bird.root);
-      root.addChild(egg.root);
-      this.previews.push({ bird, egg });
+  }
+
+  // 直接回到孵蛋或养成阶段时，跳过选蛋页的两只预览宠物。
+  private preview(index: number) {
+    if (!this.previews[index]) {
+      const bird = createPet(index ? 'duck' : 'chick', 0, 0);
+      this.root.addChild(bird.root);
+      this.previews[index] = bird;
     }
+    return this.previews[index];
+  }
+
+  private shell(index: number) {
+    if (!this.eggs[index]) {
+      const egg = createEgg(index ? 'duck' : 'chick');
+      this.root.addChild(egg.root);
+      this.eggs[index] = egg;
+    }
+    return this.eggs[index];
   }
 
   private shadow(j: number, target: Node, r: number, y = 0) {
@@ -141,13 +154,13 @@ export class World {
           : Math.max(6.4, 4.5 / this.aspect);
     }
     const hero = { x: -0.36, z: 2.65 };
-    this.previews.forEach(({ bird, egg }, j) => {
+    for (let j = 0; j < 2; j++) {
       const sign = j * 2 - 1;
       const center = hero.x + (choice ? sign * 0.21 * h * this.aspect : 0);
       const show = both || choice || j === Number(s.species === 'duck');
-      bird.root.active = show;
-      egg.root.active = !both && show;
-      if (!show) return;
+      if (!show) continue;
+      const bird = this.preview(j);
+      bird.root.active = true;
       const scale = both ? 1.08 : 1.02;
       bird.root.setPosition(center + sign * (both ? 0.85 : 0.56), 0, hero.z - (j === 1 ? 0.13 : 0));
       bird.root.setRotationFromEuler(0, (choice ? 0 : 15) - sign * (18 + 4 * Math.cos(this.elapsed + j)), 0);
@@ -155,12 +168,14 @@ export class World {
       bird.update(this.elapsed + j * 0.9, 'idle', false, 0);
       this.shadow(j, bird.root, scale);
       if (!both) {
+        const egg = this.shell(j);
+        egg.root.active = true;
         egg.root.setPosition(center - sign * 0.65, 0, hero.z + 0.17);
         egg.root.setScale(0.83, 0.83, 0.83);
         egg.update(this.elapsed, false, 0, 0);
         this.shadow(j + 2, egg.root, 0.84);
       }
-    });
+    }
     if (stacked) return aim(hero, h, 10, 0.5, both ? setupSpace * 0.92 : 0.56);
     return aim(hero, h, choice ? 11 : 5, choice ? 0.5 : 0.269, choice ? 0.69 : 0.81);
   }
@@ -181,13 +196,14 @@ export class World {
     const menu = s.phase !== 'egg' && s.phase !== 'pet';
     if (changed) {
       this.until = 0;
-      for (const { bird, egg } of this.previews) bird.root.active = egg.root.active = false;
+      this.previews.forEach((bird) => (bird.root.active = false));
+      this.eggs.forEach((egg) => (egg.root.active = false));
       if (this.bird) this.bird.root.active = false;
       if (s.phase !== 'pet') {
         this.actor = Motion.create();
         this.hatchTime = -1;
       }
-      this.egg = this.previews[Number(s.species === 'duck')].egg;
+      if (s.phase === 'egg' || this.hatching) this.egg = this.shell(Number(s.species === 'duck'));
     }
     const n = Number(!menu && i.night);
     this.night += (n - this.night) * (changed ? 1 : 1 - Math.exp(-dt * 4));

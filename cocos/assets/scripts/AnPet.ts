@@ -14,6 +14,7 @@ import {
   screen,
   Vec2,
 } from 'cc';
+import { DEBUG } from 'cc/env';
 import { World } from './World';
 import type { Mode } from './World';
 import { Rules } from './Rules';
@@ -83,7 +84,8 @@ export class AnPet extends Component {
     this.persist();
   }
   private resume() {
-    this.sync();
+    // 回到前台立即保存离线结算，避免还未到定时存档点就被再次挂起。
+    this.persist();
     if (this.s.phase === 'pet' && !this.mode) this.world.actor.welcome(this.info);
   }
   private persist() {
@@ -149,10 +151,12 @@ export class AnPet extends Component {
       case 'name':
         this.act('name', ui.name);
         break;
-      case 'parent':
-      case 'buy':
       case 'debug':
       case 'reset':
+        if (DEBUG) this.popup = key;
+        break;
+      case 'parent':
+      case 'buy':
         this.popup = key;
         break;
       case 'close':
@@ -186,6 +190,7 @@ export class AnPet extends Component {
         if (this.act('cover')) ui.notify('盖好小被子，晚安');
         break;
       case 'erase':
+        if (!DEBUG || this.popup !== 'reset') return;
         this.cancel();
         this.access = null;
         this.s = Rules.initial(Date.now());
@@ -194,7 +199,7 @@ export class AnPet extends Component {
         this.persist();
         break;
       default:
-        if (key.startsWith('debug:') && this.act(key.slice(6) as Action, value)) {
+        if (DEBUG && this.popup === 'debug' && key.startsWith('debug:') && this.act(key.slice(6) as Action, value)) {
           this.popup = '';
           if (key === 'debug:skip') ui.notify('已快进 ' + value + ' 小时');
         }

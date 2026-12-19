@@ -1,0 +1,4 @@
+# 保留微信小游戏项目配置。引擎生成文件和开发者工具的本机设置不入库。
+/.DS_Store
+/wechet/*
+!/wechet/project.config.json

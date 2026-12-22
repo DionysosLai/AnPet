@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+<key>frames</key>
+<dict>
+<key>left.png</key>
+<dict>
+<key>frame</key><string>{{0,0},{418,941}}</string>
+<key>offset</key><string>{0,0}</string>
+<key>rotated</key><false/>
+<key>sourceColorRect</key><string>{{0,0},{418,941}}</string>
+<key>sourceSize</key><string>{418,941}</string>
+</dict>
+<key>center.png</key>
+<dict>
+<key>frame</key><string>{{418,0},{836,941}}</string>
+<key>offset</key><string>{0,0}</string>
+<key>rotated</key><false/>
+<key>sourceColorRect</key><string>{{0,0},{836,941}}</string>
+<key>sourceSize</key><string>{836,941}</string>
+</dict>
+<key>right.png</key>
+<dict>
+<key>frame</key><string>{{1254,0},{418,941}}</string>
+<key>offset</key><string>{0,0}</string>
+<key>rotated</key><false/>
+<key>sourceColorRect</key><string>{{0,0},{418,941}}</string>
+<key>sourceSize</key><string>{418,941}</string>
+</dict>
+</dict>
+<key>metadata</key>
+<dict>
+<key>format</key><integer>2</integer>
+<key>realTextureFileName</key><string>start.jpg</string>
+<key>size</key><string>{1672,941}</string>
+<key>textureFileName</key><string>start.jpg</string>
+</dict>
+</dict>
+</plist>

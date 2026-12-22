@@ -7,7 +7,7 @@ import {
   profiler,
   director,
   Director,
-  Texture2D,
+  instantiate,
   game,
   Game,
   EventTouch,
@@ -15,18 +15,18 @@ import {
   Vec2,
 } from 'cc';
 import { DEBUG } from 'cc/env';
-import { StartScreen, loadTexture } from './StartScreen';
+import { LoginView } from './ui/LoginView';
 import { requiredTasks, runStartup } from './Startup';
 import { createYard } from './Yard';
 import { World } from './World';
 import type { Mode } from './World';
 import { Rules } from './Rules';
 import type { Action, Info, State } from './Rules';
-import { Hud, controls, child } from './Hud';
+import { Hud, controls } from './Hud';
 import type { Popup, Pointer } from './Hud';
 import { load, save, makeAccess } from './LocalSave';
 import type { Access } from './LocalSave';
-const { ccclass } = _decorator;
+const { ccclass, property } = _decorator;
 type Gesture = {
   id: number;
   kind: 'chick' | 'duck' | 'egg' | 'pet' | 'grain' | 'wash' | 'field';
@@ -53,20 +53,21 @@ export class AnPet extends Component {
   private elapsed = 0;
   private gesture: Gesture | null = null;
 
-  private cover: StartScreen;
+  @property(Node) loginRoot: Node = null;
+  private cover: LoginView;
   private starting = false;
 
   start() {
     profiler.hideStats();
-    this.cover = new StartScreen(this.node, this.begin);
+    this.cover = this.loginRoot.getComponent(LoginView);
+    this.cover.bind(this.begin);
   }
 
   private begin = async () => {
     if (this.starting || !this.cover) return;
     this.starting = true;
     const root = new Node('小院');
-    const ui = child(this.node, '游戏界面', 0, 0, 0, 0);
-    ui.setSiblingIndex(0);
+    let ui: Node;
     root.active = false;
     this.node.scene.addChild(root);
     let error = '没能读取进度，原进度已保留';
@@ -75,7 +76,7 @@ export class AnPet extends Component {
       this.s = existing?.state ?? Rules.initial(Date.now());
       this.access = existing?.access ?? null;
       this.info = undefined;
-      let texture: Texture2D;
+      let views: Awaited<ReturnType<typeof Hud.prepare>>;
       let yard: Awaited<ReturnType<typeof createYard>>;
       await runStartup(
         [
@@ -85,7 +86,7 @@ export class AnPet extends Component {
           },
           ...requiredTasks(this.s, {}),
           async () => {
-            texture = await loadTexture('hud');
+            views = await Hud.prepare(this.s.phase);
           },
           async progress => {
             yard = await createYard(root, progress);
@@ -98,7 +99,11 @@ export class AnPet extends Component {
               yard,
             );
             this.world.update(0, this.s, this.info, this.mode);
-            this.hud = new Hud(ui, texture, this.command, this.pointer);
+            ui = instantiate(views.shell);
+            this.node.addChild(ui);
+            ui.setSiblingIndex(0);
+            this.hud = ui.getComponent(Hud);
+            this.hud.bind(views.first, views.page, this.command, this.pointer);
             this.render();
             root.active = true;
           },
@@ -113,14 +118,15 @@ export class AnPet extends Component {
       );
     } catch (err) {
       if (!this.isValid) return;
-      root.active = ui.active = false;
+      root.active = false;
+      if (ui) ui.active = false;
       root.destroy();
-      ui.destroy();
+      ui?.destroy();
       this.world = undefined;
       this.hud = undefined;
       this.starting = false;
       console.error('进入小院失败', err);
-      this.cover.failure(error, this.begin);
+      this.cover.failure(error);
       return;
     }
     this.starting = false;
@@ -206,7 +212,7 @@ export class AnPet extends Component {
         this.act('back');
         break;
       case 'name':
-        this.act('name', ui.name);
+        this.act('name', ui.enteredName);
         break;
       case 'debug':
       case 'reset':
